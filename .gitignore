@@ -1,0 +1,30 @@
+# Entorno
+.env
+.venv/
+venv/
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Node / Frontend
+node_modules/
+frontend/dist/
+*.local
+
+# Artefactos de build
+dist/
+build/
+
+# Logs y SO
+*.log
+.DS_Store
+Thumbs.db
+
+# Editores
+.vscode/
+.idea/
+frontend/public/manuales/manual-firma-personal.pptx
+frontend/public/manuales/manual-proyecta-rol-director.pptx
+frontend/public/manuales/manual-segundo-factor.pptx

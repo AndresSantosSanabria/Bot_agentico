@@ -1,0 +1,66 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: helpdesk-app
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      # Sobrescribe .env para apuntar a los servicios internos de la red
+      DATABASE_URL: postgresql://${PGUSER:-helpdesk}:${PGPASSWORD:-helpdesk}@postgres:5432/${PGDATABASE:-helpdesk}
+      REDIS_URL: redis://redis:6379/0
+      ENVIRONMENT: ${ENVIRONMENT:-production}
+      DEBUG: ${DEBUG:-false}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-text-embedding-3-small}
+      EMBEDDING_DIMENSIONS: ${EMBEDDING_DIMENSIONS:-1536}
+      LLM_MODEL: ${LLM_MODEL:-gpt-4o-mini}
+      LLM_MAX_TOKENS: ${LLM_MAX_TOKENS:-100}
+      VECTOR_HIGH_THRESHOLD: ${VECTOR_HIGH_THRESHOLD:-0.85}
+      VECTOR_GRAY_LOW_THRESHOLD: ${VECTOR_GRAY_LOW_THRESHOLD:-0.72}
+      SISTEMA_BOOST: ${SISTEMA_BOOST:-0.04}
+      SESSION_TTL_SECONDS: ${SESSION_TTL_SECONDS:-1800}
+      JWT_SECRET: ${JWT_SECRET:-cambiar-este-secreto-en-produccion}
+      JWT_EXPIRE_MINUTES: ${JWT_EXPIRE_MINUTES:-480}
+      CORS_ORIGINS: ${CORS_ORIGINS:-*}
+      SEED_ADMIN_USERNAME: ${SEED_ADMIN_USERNAME:-admin}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-Admin123!}
+      SEED_ADMIN_NAME: ${SEED_ADMIN_NAME:-Administrador}
+      STATIC_DIR: frontend/dist
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: helpdesk-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${PGUSER:-helpdesk}
+      POSTGRES_PASSWORD: ${PGPASSWORD:-helpdesk}
+      POSTGRES_DB: ${PGDATABASE:-helpdesk}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./schema.sql:/docker-entrypoint-initdb.d/00_schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PGUSER:-helpdesk} -d ${PGDATABASE:-helpdesk}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  redis:
+    image: redis:7-alpine
+    container_name: helpdesk-redis
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+volumes:
+  pgdata:
