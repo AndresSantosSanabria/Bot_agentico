@@ -1,15 +1,30 @@
-"""Endpoints de autenticación JWT y gestión de usuarios/permisos (RBAC)."""
+"""Endpoints de autenticación JWT y gestión de usuarios/permisos (RBAC).
+
+La lógica de negocio (credenciales, duplicados, autoprotecciones) vive en
+el caso de uso `AuthService` (FASE 3); aquí sólo hay traducción HTTP.
+"""
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from typing import Annotated
 
-from app.core.security import (
-    get_current_user,
-    hash_password,
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+
+from app.api.v1.dependencies import (
+    CurrentUser,
+    get_auth_service,
+    get_user_repo,
     require_roles,
-    verify_password,
-    create_access_token,
 )
+from app.api.v1.pagination import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE
+from app.application.auth_service import (
+    AuthService,
+    DuplicateUserError,
+    ForbiddenSelfAction,
+    InvalidCredentialsError,
+    UserNotFoundError,
+)
+from app.domain.entities import Usuario
+from app.domain.ports import UserRepo
 from app.domain.schemas import (
     LoginRequest,
     TokenResponse,
@@ -17,53 +32,60 @@ from app.domain.schemas import (
     UserOut,
     UserUpdate,
 )
-from app.infrastructure import vector_repository as repo
 
 router = APIRouter(prefix="/auth", tags=["autenticación"])
 
+UsersDep = Annotated[UserRepo, Depends(get_user_repo)]
+AuthDep = Annotated[AuthService, Depends(get_auth_service)]
 
-def _user_out(user: dict) -> UserOut:
-    return UserOut(
-        id=str(user["id"]),
-        username=user["username"],
-        nombre=user.get("nombre") or "",
-        rol=user["rol"],
-        sistemas_permitidos=list(user.get("sistemas_permitidos") or []),
-        activo=bool(user.get("activo", True)),
-    )
+
+def _http_error(exc: Exception) -> HTTPException:
+    """Traduce los errores del caso de uso a su estado HTTP."""
+    if isinstance(exc, InvalidCredentialsError):
+        return HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(exc))
+    if isinstance(exc, DuplicateUserError):
+        return HTTPException(status_code=409, detail=str(exc))
+    if isinstance(exc, UserNotFoundError):
+        return HTTPException(status_code=404, detail=str(exc))
+    if isinstance(exc, ForbiddenSelfAction):
+        return HTTPException(status_code=400, detail=str(exc))
+    raise exc  # pragma: no cover - errores no mapeados suben tal cual
 
 
 @router.post("/login", response_model=TokenResponse)
-async def login(payload: LoginRequest, request: Request) -> TokenResponse:
+async def login(payload: LoginRequest, auth: AuthDep) -> TokenResponse:
     """Valida credenciales y emite un JWT con rol para el panel."""
-    pool = request.app.state.pool
-    user = await repo.get_user_by_username(pool, payload.username)
-    if not user or not user.get("activo") or not verify_password(
-        payload.password, user["password_hash"]
-    ):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Credenciales incorrectas",
-        )
-    return TokenResponse(
-        access_token=create_access_token(user),
-        user=_user_out(user),
-    )
+    try:
+        return await auth.login(payload)
+    except InvalidCredentialsError as exc:
+        raise _http_error(exc) from exc
 
 
 @router.get("/me", response_model=UserOut)
-async def me(user: dict = Depends(get_current_user)) -> UserOut:
+async def me(user: CurrentUser) -> UserOut:
     """Devuelve el usuario autenticado del token actual."""
-    return _user_out(user)
+    return AuthService.user_out(user)
 
 
 # ======================================================================
 # CRUD de usuarios (solo admin)
 # ======================================================================
-@router.get("/usuarios", response_model=list[UserOut], dependencies=[Depends(require_roles("admin"))])
-async def list_users(request: Request) -> list[UserOut]:
-    users = await repo.list_users(request.app.state.pool)
-    return [_user_out(u) for u in users]
+@router.get(
+    "/usuarios",
+    response_model=list[UserOut],
+    dependencies=[Depends(require_roles("admin"))],
+)
+async def list_users(
+    users: UsersDep,
+    response: Response,
+    limit: int = Query(default=DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE),
+    offset: int = Query(default=0, ge=0),
+) -> list[UserOut]:
+    rows = await users.list(limit=limit, offset=offset)
+    response.headers["X-Total-Count"] = str(await users.count())
+    response.headers["X-Limit"] = str(limit)
+    response.headers["X-Offset"] = str(offset)
+    return [AuthService.user_out(u) for u in rows]
 
 
 @router.post(
@@ -72,65 +94,33 @@ async def list_users(request: Request) -> list[UserOut]:
     status_code=status.HTTP_201_CREATED,
     dependencies=[Depends(require_roles("admin"))],
 )
-async def create_user(payload: UserCreate, request: Request) -> UserOut:
-    pool = request.app.state.pool
-    if await repo.get_user_by_username(pool, payload.username):
-        raise HTTPException(status_code=409, detail="El usuario ya existe")
-    user = await repo.create_user(
-        pool,
-        username=payload.username,
-        password_hash=hash_password(payload.password),
-        nombre=payload.nombre,
-        rol=payload.rol,
-        sistemas_permitidos=payload.sistemas_permitidos,
-    )
-    return _user_out(user)
+async def create_user(payload: UserCreate, auth: AuthDep) -> UserOut:
+    try:
+        return await auth.create_user(payload)
+    except DuplicateUserError as exc:
+        raise _http_error(exc) from exc
 
 
 @router.put("/usuarios/{user_id}", response_model=UserOut)
 async def update_user(
     user_id: str,
     payload: UserUpdate,
-    request: Request,
-    admin: dict = Depends(require_roles("admin")),
+    auth: AuthDep,
+    admin: Annotated[Usuario, Depends(require_roles("admin"))],
 ) -> UserOut:
-    pool = request.app.state.pool
-    existing = await repo.get_user_by_id(pool, user_id)
-    if not existing or not existing.get("activo"):
-        raise HTTPException(status_code=404, detail="Usuario no encontrado")
-
-    fields = payload.model_dump(exclude_unset=True)
-
-    # Protecciones: no auto-desactivarse ni perder el rol admin propio
-    if str(existing["id"]) == str(admin["id"]):
-        if fields.get("activo") is False:
-            raise HTTPException(status_code=400, detail="No puedes desactivarte a ti mismo")
-        if fields.get("rol") and fields["rol"] != "admin":
-            raise HTTPException(status_code=400, detail="No puedes cambiar tu propio rol")
-
-    if fields.get("password"):
-        fields["password_hash"] = hash_password(fields.pop("password"))
-
-    updated = await repo.update_user(pool, user_id, fields)
-    if not updated:
-        raise HTTPException(status_code=404, detail="Usuario no encontrado")
-    return _user_out(updated)
+    try:
+        return await auth.update_user(user_id, payload, admin)
+    except (UserNotFoundError, ForbiddenSelfAction) as exc:
+        raise _http_error(exc) from exc
 
 
 @router.delete("/usuarios/{user_id}", response_model=UserOut)
 async def delete_user(
     user_id: str,
-    request: Request,
-    admin: dict = Depends(require_roles("admin")),
+    auth: AuthDep,
+    admin: Annotated[Usuario, Depends(require_roles("admin"))],
 ) -> UserOut:
-    pool = request.app.state.pool
-    existing = await repo.get_user_by_id(pool, user_id)
-    if not existing or not existing.get("activo"):
-        raise HTTPException(status_code=404, detail="Usuario no encontrado")
-    if str(existing["id"]) == str(admin["id"]):
-        raise HTTPException(status_code=400, detail="No puedes eliminarte a ti mismo")
-
-    deleted = await repo.soft_delete_user(pool, user_id)
-    if not deleted:
-        raise HTTPException(status_code=404, detail="Usuario no encontrado")
-    return _user_out(deleted)
+    try:
+        return await auth.delete_user(user_id, admin)
+    except (UserNotFoundError, ForbiddenSelfAction) as exc:
+        raise _http_error(exc) from exc

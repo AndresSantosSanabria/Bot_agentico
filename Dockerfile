@@ -31,12 +31,15 @@ WORKDIR /app
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Backend (paquete `app`) y esquema de base de datos
+# Backend (paquete `app`): incluye las migraciones de esquema (Alembic)
 COPY backend/ ./backend/
-COPY schema.sql ./schema.sql
 
 # Frontend compilado (index.html, widget.html, widget-loader.js, assets/)
 COPY --from=frontend-build /build/dist ./frontend/dist
+
+# Manuales .pptx: los lee `_manual_context` desde MANUALS_DIR (fuente, no dist)
+# y Vite los sirve además en /manuales/*.pptx desde dist.
+COPY --from=frontend-build /build/public ./frontend/public
 
 RUN useradd --create-home --shell /usr/sbin/nologin appuser \
     && chown -R appuser:appuser /app

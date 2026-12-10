@@ -1,4 +1,8 @@
-"""Configuración de IA editable desde el panel; la clave nunca se devuelve."""
+"""Configuración de IA editable desde el panel; la clave nunca se devuelve.
+
+El esquema lo crea Alembic (`app/infrastructure/migrations`): aquí sólo
+persiste la fila de datos.
+"""
 from __future__ import annotations
 
 import base64
@@ -16,37 +20,10 @@ def _cipher() -> Fernet:
     return Fernet(key)
 
 
-async def ensure_ai_config(pool: asyncpg.Pool) -> None:
-    await pool.execute(
-        """
-        CREATE TABLE IF NOT EXISTS configuracion_ia (
-            id SMALLINT PRIMARY KEY DEFAULT 1 CHECK (id = 1),
-            api_key_cifrada TEXT NOT NULL DEFAULT '',
-            usar_clave_entorno BOOLEAN NOT NULL DEFAULT TRUE,
-            base_url TEXT NOT NULL DEFAULT '',
-            embedding_model TEXT NOT NULL DEFAULT 'text-embedding-3-small',
-            intent_model TEXT NOT NULL DEFAULT 'gpt-4o-mini',
-            guide_model TEXT NOT NULL DEFAULT 'gpt-4o-mini',
-            guia_diagnostico BOOLEAN NOT NULL DEFAULT TRUE,
-            updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
-        )
-        """
-    )
-    await pool.execute(
-        "ALTER TABLE configuracion_ia ADD COLUMN IF NOT EXISTS usar_clave_entorno BOOLEAN NOT NULL DEFAULT TRUE"
-    )
-    await pool.execute("ALTER TABLE configuracion_ia ADD COLUMN IF NOT EXISTS base_url TEXT NOT NULL DEFAULT ''")
-    await pool.execute("ALTER TABLE configuracion_ia ADD COLUMN IF NOT EXISTS embedding_model TEXT NOT NULL DEFAULT 'text-embedding-3-small'")
-    await pool.execute("ALTER TABLE configuracion_ia ADD COLUMN IF NOT EXISTS intent_model TEXT NOT NULL DEFAULT 'gpt-4o-mini'")
-    await pool.execute("ALTER TABLE configuracion_ia ADD COLUMN IF NOT EXISTS guide_model TEXT NOT NULL DEFAULT 'gpt-4o-mini'")
-    await pool.execute(
-        "INSERT INTO configuracion_ia (id) VALUES (1) ON CONFLICT (id) DO NOTHING"
-    )
-
-
 async def get_ai_config(pool: asyncpg.Pool) -> dict:
     row = await pool.fetchrow(
-        "SELECT api_key_cifrada, usar_clave_entorno, base_url, embedding_model, intent_model, guide_model, guia_diagnostico FROM configuracion_ia WHERE id = 1"
+        "SELECT api_key_cifrada, usar_clave_entorno, base_url, embedding_model, "
+        "intent_model, guide_model, guia_diagnostico FROM configuracion_ia WHERE id = 1"
     )
     encrypted = row["api_key_cifrada"] if row else ""
     key = ""

@@ -69,10 +69,3 @@ async def close_pool() -> None:
     if _pool is not None:
         await _pool.close()
         _pool = None
-
-
-def get_pool() -> asyncpg.Pool:
-    """Devuelve el pool activo. Lanza RuntimeError si la app no está inicializada."""
-    if _pool is None:
-        raise RuntimeError("El pool de base de datos no esta inicializado")
-    return _pool

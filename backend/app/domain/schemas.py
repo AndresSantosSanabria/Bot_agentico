@@ -134,7 +134,8 @@ class SyncResult(StrictModel):
 # ======================================================================
 class ChatRequest(StrictModel):
     message: str = Field(default="", max_length=1000)
-    session_id: Optional[str] = Field(default=None, max_length=64)
+    # Token firmado por el servidor (`<uuid>.<hmac>`): 80 caracteres útiles.
+    session_id: Optional[str] = Field(default=None, max_length=160)
     sistema: Optional[str] = Field(default=None, max_length=40)
     action_id: Optional[str] = Field(default=None, max_length=64)
 
@@ -199,3 +200,18 @@ class AIConfigOut(StrictModel):
 class HealthOut(StrictModel):
     status: str = "ok"
     ai_enabled: bool = False
+
+
+# ======================================================================
+# Contrato único de errores (ver app.api.errors)
+# ======================================================================
+class ErrorOut(StrictModel):
+    """Shape garantizado en Toda respuesta de error de la API.
+
+    `detail` mantiene la forma histórica (string o lista de errores de
+    Pydantic) para no romper a los clientes existentes.
+    """
+
+    detail: str | list[dict] | dict
+    code: str = Field(min_length=1, max_length=64)
+    request_id: Optional[str] = Field(default=None, max_length=64)

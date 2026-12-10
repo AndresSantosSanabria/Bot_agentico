@@ -25,6 +25,7 @@ Thumbs.db
 # Editores
 .vscode/
 .idea/
-frontend/public/manuales/manual-firma-personal.pptx
-frontend/public/manuales/manual-proyecta-rol-director.pptx
-frontend/public/manuales/manual-segundo-factor.pptx
+
+# Los manuales .pptx de `frontend/public/manuales/` se versionan: si no
+# están en el repositorio, la guía IA arranca sin extractos y los enlaces
+# del chat devuelven 404 (se avisa en logs al arrancar).

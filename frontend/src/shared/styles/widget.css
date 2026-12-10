@@ -1,0 +1,669 @@
+/* =====================================================================
+   Mesa de Ayuda · Widget flotante (aislado en iframe, CSS puro)
+   Paleta navy + teal de la identidad Andi / Transformación Digital.
+   ===================================================================== */
+
+:root {
+  --w-navy: #0b2c47;
+  --w-navy-2: #123a5c;
+  --w-teal: #1596a8;
+  --w-teal-dark: #0e7c8b;
+  --w-teal-soft: #e7f5f8;
+  --w-bg: #ffffff;
+  --w-surface: #ffffff;
+  --w-bubble: #f2f5f8;
+  --w-border: #e2eaf0;
+  --w-text: #0f2a44;
+  --w-muted: #5b7183;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+.widget-body {
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  background: transparent;
+  color: var(--w-text);
+  font-size: 14px;
+  overflow: hidden;
+}
+
+.widget {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--w-bg);
+  border-radius: 22px;
+  overflow: hidden;
+}
+
+/* ---------------------------------------------------------------------
+   Cabecera
+   --------------------------------------------------------------------- */
+.widget-header {
+  background: linear-gradient(155deg, var(--w-navy) 0%, var(--w-navy-2) 100%);
+  color: #fff;
+  padding: 15px 18px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  flex-shrink: 0;
+}
+
+.widget-header .avatar {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: #fff;
+  overflow: hidden;
+  flex-shrink: 0;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.28);
+}
+
+.widget-header .avatar img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+
+.widget-header .avatar .online {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #22c55e;
+  border: 2px solid var(--w-navy);
+}
+
+.widget-header .titles {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.3;
+  min-width: 0;
+}
+
+.widget-header .titles .name-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.widget-header .titles strong {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.widget-header .titles .badge {
+  background: var(--w-teal);
+  color: #fff;
+  border-radius: 6px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  padding: 2px 7px;
+  text-transform: uppercase;
+}
+
+.widget-header .titles small {
+  font-size: 12.5px;
+  opacity: 0.76;
+}
+
+.widget-header .header-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.widget-header .sistema-tag {
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 4px 9px;
+  white-space: nowrap;
+}
+
+.widget-header .collapse {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 0;
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+  font-size: 15px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.widget-header .collapse:hover {
+  background: rgba(255, 255, 255, 0.28);
+}
+
+/* ---------------------------------------------------------------------
+   Log de mensajes
+   --------------------------------------------------------------------- */
+.widget-log {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: var(--w-bg);
+}
+
+.widget-row {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  max-width: 100%;
+}
+
+.widget-row.user {
+  justify-content: flex-end;
+}
+
+.widget-row .mini-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  overflow: hidden;
+  flex-shrink: 0;
+  background: var(--w-navy);
+}
+
+.widget-row .mini-avatar img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+
+/* Grupo de mensaje del bot: arte de bienvenida + fila (avatar + burbuja) */
+.widget-msg-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  animation: msg-in 0.3s ease both;
+}
+
+.welcome-art {
+  display: block;
+  width: 148px;
+  max-width: 48%;
+  margin: 0 auto 2px;
+  border-radius: 18px;
+  mix-blend-mode: multiply;
+}
+
+.widget-col {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-width: min(82%, calc(100% - 45px));
+}
+
+.widget-msg {
+  max-width: 100%;
+  padding: 14px 16px;
+  border-radius: 16px;
+  font-size: 14px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.widget-row.user .widget-msg {
+  max-width: 78%;
+}
+
+.widget-msg.user {
+  background: var(--w-teal);
+  color: #fff;
+  border-bottom-right-radius: 6px;
+}
+
+.widget-msg.bot {
+  background: var(--w-bubble);
+  color: var(--w-text);
+  border-bottom-left-radius: 6px;
+}
+
+.widget-msg.error {
+  background: #fff1f2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+}
+
+.widget-msg .msg-title {
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--w-navy);
+  margin-bottom: 5px;
+}
+
+.widget-msg .manual-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 9px;
+  color: var(--w-teal-dark);
+  font-weight: 600;
+  font-size: 12.5px;
+  text-decoration: none;
+}
+
+.widget-msg .manual-link:hover {
+  text-decoration: underline;
+}
+
+.widget-agent-note {
+  margin-top: 9px;
+  font-size: 11.5px;
+  color: #92400e;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: 10px;
+  padding: 6px 10px;
+}
+
+/* ---------------------------------------------------------------------
+   Chips de respuesta rápida (fuera de la burbuja, como en el mockup)
+   --------------------------------------------------------------------- */
+.widget-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 9px;
+}
+
+.widget-row.user .widget-chips {
+  justify-content: flex-end;
+}
+
+.widget-chip {
+  background: var(--w-surface);
+  color: var(--w-navy);
+  border: 1px solid #dbe6ee;
+  border-radius: 999px;
+  padding: 7px 15px;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.widget-chip:hover {
+  background: var(--w-teal-soft);
+  border-color: #9fd5e0;
+  color: var(--w-teal-dark);
+}
+
+.widget-chip:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+/* ---------------------------------------------------------------------
+   Animación de turno: el oso con lupa "buscando" → "¡Listo!" → respuesta
+   --------------------------------------------------------------------- */
+.widget-row .mini-avatar.search-avatar {
+  width: 44px;
+  height: 44px;
+}
+
+.search-avatar.searching img {
+  transform-origin: 50% 85%;
+  animation: andi-search-sway 1.4s ease-in-out infinite;
+}
+
+.search-avatar.found img {
+  animation: andi-found-pop 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.5);
+}
+
+.search-bubble {
+  background: var(--w-bubble);
+  border-radius: 16px;
+  border-bottom-left-radius: 6px;
+  padding: 11px 15px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 13.5px;
+  color: #64748b;
+  animation: msg-in 0.25s ease;
+}
+
+.search-bubble.found {
+  color: var(--w-teal);
+  font-weight: 700;
+}
+
+.search-dots {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.search-dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #94a3b8;
+  animation: wblink 1.2s infinite ease-in-out;
+}
+
+.search-dots i:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.search-dots i:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+.search-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--w-teal);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  animation: andi-found-pop 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.5);
+}
+
+/* El oso busca: balanceo suave mientras revisa con la lupa */
+@keyframes andi-search-sway {
+  0%,
+  100% {
+    transform: rotate(-5deg) translateY(0);
+  }
+  50% {
+    transform: rotate(5deg) translateY(-3px);
+  }
+}
+
+/* Al saber la respuesta: el avatar "salta" alegre y entra la burbuja */
+@keyframes andi-found-pop {
+  0% {
+    transform: scale(0.7);
+    opacity: 0.3;
+  }
+  60% {
+    transform: scale(1.12);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes msg-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes wblink {
+  0%,
+  60%,
+  100% {
+    opacity: 0.25;
+    transform: translateY(0);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+
+/* ---------------------------------------------------------------------
+   Barra de entrada
+   --------------------------------------------------------------------- */
+.widget-input-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 12px 14px;
+  background: var(--w-surface);
+  border-top: 1px solid var(--w-border);
+  flex-shrink: 0;
+}
+
+.widget-input-row input {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--w-border);
+  background: #f7fafb;
+  border-radius: 999px;
+  padding: 12px 18px;
+  font-size: 13.5px;
+  color: var(--w-text);
+  outline: none;
+  transition: border-color 0.12s ease, box-shadow 0.12s ease, background 0.12s ease;
+}
+
+.widget-input-row input::placeholder {
+  color: #93a6b5;
+}
+
+.widget-input-row input:focus {
+  background: #fff;
+  border-color: var(--w-teal);
+  box-shadow: 0 0 0 3px rgba(21, 150, 168, 0.16);
+}
+
+.widget-send {
+  border: 0;
+  border-radius: 50%;
+  width: 42px;
+  height: 42px;
+  background: var(--w-teal);
+  color: #fff;
+  font-size: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background 0.12s ease, transform 0.12s ease;
+}
+
+.widget-send:hover:not(:disabled) {
+  background: var(--w-teal-dark);
+  transform: translateY(-1px);
+}
+
+.widget-send:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.widget-footer {
+  text-align: center;
+  font-size: 10.5px;
+  color: var(--w-muted);
+  padding: 5px 0 9px;
+  background: var(--w-surface);
+}
+
+/* Scroll suave acorde a la paleta */
+.widget-log::-webkit-scrollbar {
+  width: 8px;
+}
+
+.widget-log::-webkit-scrollbar-thumb {
+  background: #d5e0e8;
+  border-radius: 999px;
+}
+
+.widget-log::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* =====================================================================
+   Vista previa STANDALONE (widget.html abierto fuera del iframe)
+   Reproduce fielmente el mockup: lanzador píldora + avatar circular
+   anclado abajo a la derecha y panel compacto con la MISMA geometría
+   que en modo embebido (loader: right 20 / bottom 108 / 360×520).
+   ===================================================================== */
+body.widget-standalone {
+  background: #e9eef4;
+  overflow: hidden;
+}
+
+.preview-panel {
+  position: fixed;
+  right: 20px;
+  bottom: 108px;
+  width: min(400px, calc(100vw - 32px));
+  height: min(600px, calc(100vh - 120px));
+  background: var(--w-bg);
+  border-radius: 20px;
+  overflow: hidden;
+  box-shadow: 0 24px 60px rgba(11, 44, 71, 0.34);
+  transform-origin: bottom right;
+  animation: preview-in 0.18s ease;
+}
+
+@media (max-width: 480px) {
+  .preview-panel {
+    right: 12px;
+    bottom: 100px;
+    width: calc(100vw - 24px);
+    height: min(620px, calc(100vh - 120px));
+  }
+
+  .widget-header .sistema-tag {
+    display: none;
+  }
+}
+
+@keyframes preview-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.preview-launcher {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  z-index: 2147483000;
+}
+
+.preview-pill {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--w-surface);
+  color: var(--w-navy);
+  border-radius: 999px;
+  padding: 15px 26px;
+  font-size: 14.5px;
+  line-height: 1.2;
+  white-space: nowrap;
+  box-shadow: 0 10px 30px rgba(11, 44, 71, 0.16);
+  cursor: pointer;
+  user-select: none;
+  transition: transform 0.15s ease;
+}
+
+.preview-pill:hover {
+  transform: translateY(-2px);
+}
+
+.preview-pill strong {
+  font-weight: 800;
+}
+
+.preview-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #22c55e;
+  flex: 0 0 auto;
+  box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.18);
+}
+
+.preview-avatar {
+  position: relative;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  border: 0;
+  padding: 0;
+  background: #dcecf4;
+  cursor: pointer;
+  flex: 0 0 auto;
+  box-shadow: 0 0 0 7px #dcecf4, 0 14px 30px rgba(11, 44, 71, 0.3);
+  transition: transform 0.15s ease;
+}
+
+.preview-avatar:hover {
+  transform: translateY(-2px);
+}
+
+.preview-avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.preview-badge {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--w-teal);
+  border: 2.5px solid #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 12px;
+  line-height: 1;
+  pointer-events: none;
+  box-shadow: 0 3px 8px rgba(11, 44, 71, 0.28);
+}

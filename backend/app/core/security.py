@@ -1,17 +1,19 @@
-"""Autenticación JWT, hashing bcrypt y control de acceso por rol y sistema (RBAC)."""
+"""Autenticación JWT, hashing bcrypt y reglas RBAC (rol + sistema).
+
+Sólo lógica pura: recibe `Usuario` ya resuelto. El acceso a BD vive en los
+reposititorios y la resolución HTTP en `app/api/v1/dependencies.py`.
+"""
 from __future__ import annotations
 
 import datetime as dt
 
 import bcrypt
 import jwt
-from fastapi import Depends, HTTPException, Request, status
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from fastapi import HTTPException, status
 
 from app.core.config import get_settings
-from app.infrastructure import vector_repository as repo
-
-_bearer = HTTPBearer(auto_error=False)
+from app.domain.entities import Usuario
+from app.domain.enums import Rol
 
 
 # ----------------------------------------------------------------------
@@ -33,14 +35,14 @@ def verify_password(password: str, password_hash: str) -> bool:
 # ----------------------------------------------------------------------
 # JWT
 # ----------------------------------------------------------------------
-def create_access_token(user: dict) -> str:
+def create_access_token(user: Usuario) -> str:
     """Emite un JWT firmado con sub, username, rol y expiración configurable."""
     settings = get_settings()
     now = dt.datetime.now(dt.timezone.utc)
     payload = {
-        "sub": str(user["id"]),
-        "username": user["username"],
-        "rol": user["rol"],
+        "sub": str(user.id),
+        "username": user.username,
+        "rol": user.rol.value,
         "iat": int(now.timestamp()),
         "exp": int((now + dt.timedelta(minutes=settings.jwt_expire_minutes)).timestamp()),
     }
@@ -54,62 +56,19 @@ def decode_token(token: str) -> dict:
 
 
 # ----------------------------------------------------------------------
-# Dependencias FastAPI
+# RBAC
 # ----------------------------------------------------------------------
-async def get_current_user(
-    request: Request,
-    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
-) -> dict:
-    """Resuelve el usuario activo a partir del header Authorization: Bearer <jwt>."""
-    if credentials is None:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Token de acceso no proporcionado",
-        )
-    try:
-        payload = decode_token(credentials.credentials)
-    except jwt.PyJWTError:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Token invalido o expirado",
-        )
-
-    user = await repo.get_user_by_id(request.app.state.pool, payload.get("sub", ""))
-    if not user or not user.get("activo"):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Usuario inexistente o desactivado",
-        )
-    return user
-
-
-def require_roles(*roles: str):
-    """Factory de dependencias: restringe el endpoint a los roles indicados."""
-
-    async def dependency(user: dict = Depends(get_current_user)) -> dict:
-        if user["rol"] not in roles:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail=f"Rol '{user['rol']}' sin permisos para esta operacion",
-            )
-        return user
-
-    return dependency
-
-
-def ensure_sistema_permitido(user: dict, sistema: str | None) -> None:
+def ensure_sistema_permitido(user: Usuario, sistema: str | None) -> None:
     """Valida RBAC por plataforma.
 
     - admin:   accede a todos los sistemas.
     - editor:  solo sus sistemas_permitidos asignados (nunca el ámbito global).
     - viewer:  sin permisos de escritura.
     """
-    rol = user["rol"]
-    if rol == "admin":
+    if user.rol is Rol.ADMIN:
         return
-    if rol == "editor":
-        permitidos = user.get("sistemas_permitidos") or []
-        if sistema and sistema in permitidos:
+    if user.rol is Rol.EDITOR:
+        if sistema and sistema in (user.sistemas_permitidos or []):
             return
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
