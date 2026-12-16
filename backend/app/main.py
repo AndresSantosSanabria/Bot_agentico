@@ -19,6 +19,8 @@ from app.api.routes import auth as auth_routes
 from app.api.routes import chat as chat_routes
 from app.application.consumers import AuditLogConsumer, TraceConsumer
 from app.application.ai_provider import AIProvider
+from app.application.agent_service import AgentService
+from app.application.knowledge_service import KnowledgeService
 from app.application.intent_router import IntentRouter
 from app.application.turn_service import TurnService
 from app.core.config import get_settings
@@ -40,6 +42,7 @@ from app.infrastructure.events import InMemoryEventBus
 from app.infrastructure.migrations.runner import upgrade_to_head
 from app.infrastructure.persistence.pg import (
     PgIntentRepo,
+    PgDocumentRepo,
     PgNodeRepo,
     PgTraceSink,
     PgUserRepo,
@@ -84,6 +87,7 @@ async def lifespan(app: FastAPI):
     users = PgUserRepo(pool)
     nodes = PgNodeRepo(pool)
     intents = PgIntentRepo(pool)
+    documents = PgDocumentRepo(pool)
     traces = PgTraceSink(pool)
 
     # Semillas de contenido (datos, no DDL) y del administrador inicial.
@@ -116,6 +120,8 @@ async def lifespan(app: FastAPI):
         ai,
         guided_ai_enabled=ai_config["guia_diagnostico"],
     )
+    knowledge = KnowledgeService(documents, ai)
+    agent = AgentService(knowledge, ai)
 
     # --- Bus de eventos de dominio (FASE 4): hechos -> consumidores ---
     # El turno deja de persistir trazas directamente: publica `TurnCompleted`
@@ -132,13 +138,15 @@ async def lifespan(app: FastAPI):
     ):
         events.subscribe(event_type, audit_log)
 
-    turn_service = TurnService(nodes, sessions, router, events)
+    turn_service = TurnService(nodes, sessions, router, agent, events)
 
     # Composition root: único escritor de `app.state` (lo leen las dependencias).
     app.state.pool = pool
     app.state.users = users
     app.state.nodes = nodes
     app.state.intents = intents
+    app.state.documents = documents
+    app.state.knowledge = knowledge
     app.state.events = events
     app.state.sessions = sessions
     app.state.ai = ai
@@ -152,6 +160,7 @@ async def lifespan(app: FastAPI):
 
     # --- Auto-vectorización inicial de frases ancla pendientes ---
     sync = await router.sync_pending_embeddings()
+    document_sync = await knowledge.sync_directory()
 
     manuals = _manuals_dir()
     if not manuals.is_dir():
@@ -163,13 +172,14 @@ async def lifespan(app: FastAPI):
 
     logger.info(
         "arranque listo | ai_enabled=%s | proveedor=%s | backend=%s | "
-        "login_intents_nuevas=%s | embeddings %s (pendientes: %s)",
+        "login_intents_nuevas=%s | embeddings %s (pendientes: %s) | documentos=%s",
         ai.enabled,
         ai.provider,
         ai.backend_name,
         login_intents_added,
         sync["sincronizadas"],
         sync["pendientes"],
+        document_sync["documentos"],
     )
 
     yield

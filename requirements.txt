@@ -15,3 +15,5 @@ numpy>=1.26,<3.0
 # Migraciones de esquema (Alembic es la única fuente de verdad del DDL)
 alembic>=1.13,<2.0
 sqlalchemy[asyncio]>=2.0,<3.0
+python-multipart>=0.0.9,<1.0
+pypdf>=5.0,<6.0

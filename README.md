@@ -18,6 +18,17 @@ y Redis.
 La **memoria de sesión** vive en Redis con TTL de 30 min y guarda solo estado compacto
 (`sistema_activo`, `nodo_actual`, `turnos`): no se reenvían historiales largos.
 
+## Base documental RAG
+
+Guarda documentos `PDF`, `DOCX`, `TXT` o `MD` en `data/documents/`, o cárgalos desde el
+panel de administración. El sistema los fragmenta y vectoriza en `pgvector`; cuando el árbol
+determinista no resuelve una consulta, el agente usa esos fragmentos como evidencia. Esto es
+indexación RAG, no fine-tuning: no incluyas contraseñas, códigos MFA o datos personales.
+
+La base de conocimiento es cerrada: el agente no tiene navegador ni herramientas web. Si los
+documentos no contienen evidencia suficiente, solicita más contexto en lugar de buscar o inventar
+una respuesta externa.
+
 ## Estructura
 
 ```text

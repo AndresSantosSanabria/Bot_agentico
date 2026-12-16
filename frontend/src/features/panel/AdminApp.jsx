@@ -6,8 +6,10 @@ import IntentsManager from './components/IntentsManager.jsx'
 import LiveSimulator from './components/LiveSimulator.jsx'
 import UsersManager from './components/UsersManager.jsx'
 import AISettings from './components/AISettings.jsx'
+import DocumentsManager from './components/DocumentsManager.jsx'
 
 const VIEWS = [
+  { id: 'documentos', label: 'Base documental RAG', icon: '📚', roles: ['admin'] },
   { id: 'flujos', label: 'Flujos y respuestas', icon: '🧩', roles: ['admin', 'editor', 'viewer'] },
   { id: 'intenciones', label: 'Intenciones y frases ancla', icon: '🎯', roles: ['admin', 'editor', 'viewer'] },
   { id: 'simulador', label: 'Simulador en vivo', icon: '🧪', roles: ['admin', 'editor', 'viewer'] },
@@ -80,6 +82,7 @@ export default function AdminApp() {
         {activeView.id === 'simulador' && <LiveSimulator user={user} sistemas={sistemas} />}
         {activeView.id === 'usuarios' && <UsersManager />}
         {activeView.id === 'configuracion' && <AISettings />}
+        {activeView.id === 'documentos' && <DocumentsManager />}
       </main>
     </div>
   )

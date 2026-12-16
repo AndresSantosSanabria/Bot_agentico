@@ -39,11 +39,14 @@ services:
       SEED_ADMIN_NAME: ${SEED_ADMIN_NAME:-Administrador}
       STATIC_DIR: frontend/dist
       MANUALS_DIR: frontend/public/manuales
+      DOCUMENTS_DIR: /app/data/documents
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
+    volumes:
+      - documents:/app/data/documents
 
   postgres:
     image: pgvector/pgvector:pg16
@@ -73,3 +76,4 @@ services:
 
 volumes:
   pgdata:
+  documents:

@@ -32,3 +32,4 @@ class NivelCascade(str, Enum):
     NIVEL_1A_VECTOR = "vector"
     NIVEL_1B_MICRO = "llm_json"
     NIVEL_1C_CLARIFICACION = "clarificacion"
+    AGENTE_RAG = "agent_rag"

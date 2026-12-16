@@ -17,6 +17,7 @@ from app.domain.entities import Usuario
 from app.domain.ports import (
     EventBus,
     IntentRepo,
+    DocumentRepo,
     NodeRepo,
     SessionStore,
     UserRepo,
@@ -46,6 +47,14 @@ def get_node_repo(request: Request) -> NodeRepo:
 
 def get_intent_repo(request: Request) -> IntentRepo:
     return request.app.state.intents
+
+
+def get_document_repo(request: Request) -> DocumentRepo:
+    return request.app.state.documents
+
+
+def get_knowledge_service(request: Request):
+    return request.app.state.knowledge
 
 
 def get_session_store(request: Request) -> SessionStore:

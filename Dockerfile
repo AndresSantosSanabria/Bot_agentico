@@ -33,6 +33,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 # Backend (paquete `app`): incluye las migraciones de esquema (Alembic)
 COPY backend/ ./backend/
+COPY data/ ./data/
 
 # Frontend compilado (index.html, widget.html, widget-loader.js, assets/)
 COPY --from=frontend-build /build/dist ./frontend/dist

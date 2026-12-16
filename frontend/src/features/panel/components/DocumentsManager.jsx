@@ -1,0 +1,11 @@
+import { useCallback, useEffect, useState } from 'react'
+import { api, upload } from '../api.js'
+
+export default function DocumentsManager() {
+  const [rows, setRows] = useState([]); const [file, setFile] = useState(null)
+  const [message, setMessage] = useState(''); const [error, setError] = useState(''); const [busy, setBusy] = useState(false)
+  const load = useCallback(async () => { try { setRows(await api('/admin/documentos')); setError('') } catch (err) { setError(err.message) } }, [])
+  useEffect(() => { load() }, [load])
+  const run = async (action) => { setBusy(true); setError(''); setMessage(''); try { const r = await action(); setMessage(`Documentos: ${r.documentos} · vectorizados: ${r.sincronizadas} · pendientes: ${r.pendientes}`); await load() } catch (err) { setError(err.message) } finally { setBusy(false) } }
+  return <><div className="page-header"><div><h2>Base documental RAG</h2><p>El agente consulta estos documentos cuando el árbol no tiene una respuesta fiable. Se indexan fragmentos; no se hace fine-tuning.</p></div></div>{error && <div className="alert alert-error">{error}</div>}{message && <div className="alert alert-success">{message}</div>}<div className="card"><h3>Cargar e indexar documento</h3><div className="form-actions"><input type="file" accept=".pdf,.docx,.txt,.md" onChange={(e) => setFile(e.target.files?.[0] || null)} /><button className="btn btn-primary" disabled={!file || busy} onClick={() => run(() => upload('/admin/documentos', file))}>{busy ? 'Procesando…' : 'Cargar documento'}</button><button className="btn" disabled={busy} onClick={() => run(() => api('/admin/documentos/indexar-carpeta', { method: 'POST' }))}>Indexar carpeta</button></div><p>También puedes copiar archivos a <code>data/documents/</code> y usar “Indexar carpeta”. Máximo 15 MB.</p></div><div className="card"><div className="table-wrap"><table className="data"><thead><tr><th>Documento</th><th>Fragmentos</th><th>Embeddings</th></tr></thead><tbody>{rows.length === 0 ? <tr><td colSpan="3"><div className="empty-state">Aún no hay documentos indexados.</div></td></tr> : rows.map((row) => <tr key={row.filename}><td>{row.filename}</td><td>{row.chunks}</td><td>{row.vectorizados}/{row.chunks}</td></tr>)}</tbody></table></div></div></>
+}

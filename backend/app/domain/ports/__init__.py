@@ -8,11 +8,12 @@ from app.domain.ports.gateways import (
     LLMBackend,
     LLMGateway,
 )
-from app.domain.ports.repositories import IntentRepo, NodeRepo, UserRepo
+from app.domain.ports.repositories import DocumentRepo, IntentRepo, NodeRepo, UserRepo
 from app.domain.ports.services import JobQueue, SessionStore, ToolRegistry, TraceSink
 
 __all__ = [
     "BackendFactory",
+    "DocumentRepo",
     "EmbeddingGateway",
     "EventBus",
     "EventHandler",

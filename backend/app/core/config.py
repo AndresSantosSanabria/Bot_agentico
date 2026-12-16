@@ -73,6 +73,7 @@ class Settings(BaseSettings):
 
     # --- Manuales .pptx consumidos por la guía IA (relativo al CWD o absoluto) ---
     manuals_dir: str = "frontend/public/manuales"
+    documents_dir: str = "data/documents"
 
     # --- Semilla del administrador (primer arranque) ---
     seed_admin_username: str = "admin"

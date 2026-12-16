@@ -64,3 +64,13 @@ export async function api(path, { method = 'GET', body } = {}) {
 }
 
 export const canEdit = (user) => user && (user.rol === 'admin' || user.rol === 'editor')
+
+export async function upload(path, file) {
+  const form = new FormData()
+  form.append('file', file)
+  const token = getToken()
+  const response = await fetch(BASE + path, { method: 'POST', headers: token ? { Authorization: `Bearer ${token}` } : {}, body: form })
+  const data = await response.json().catch(() => null)
+  if (!response.ok) throw new Error(extractDetail(data))
+  return data
+}

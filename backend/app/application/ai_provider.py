@@ -349,3 +349,11 @@ class AIProvider:
             or ""
         ).strip()
         return answer[:1800] if answer else None
+
+    async def answer_from_documents(self, question: str, context: str) -> str | None:
+        """Respuesta RAG: sólo puede afirmar información presente en el contexto."""
+        answer = await self._chat([
+            {"role": "system", "content": "Eres Andi. Responde únicamente con la información de los documentos recuperados. Si no alcanza, dilo claramente. No inventes procesos, enlaces ni políticas. No busques ni sugieras buscar información en internet; esta es una base de conocimiento cerrada. Sé breve y útil."},
+            {"role": "user", "content": f"Documentos recuperados:\n{context[:8500]}\n\nPregunta: {question}"},
+        ], model=self.guide_model, temperature=0.1, max_tokens=350)
+        return answer.strip()[:2200] if answer else None

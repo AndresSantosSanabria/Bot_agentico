@@ -10,6 +10,7 @@ from __future__ import annotations
 import logging
 
 from app.application.intent_router import IntentRouter
+from app.application.agent_service import AgentService
 from app.core.session_token import issue_session_id, verify_session_id
 from app.domain.entities import Nodo, SessionState
 from app.domain.enums import NivelCascade
@@ -33,11 +34,13 @@ class TurnService:
         nodes: NodeRepo,
         sessions: SessionStore,
         router: IntentRouter,
+        agent: AgentService | None = None,
         events: EventBus | None = None,
     ) -> None:
         self.nodes = nodes
         self.sessions = sessions
         self.router = router
+        self.agent = agent
         self.events = events
 
     async def handle(self, payload: ChatRequest) -> ChatResponse:
@@ -113,6 +116,28 @@ class TurnService:
                 result = await self.router.route(message, session, payload.action_id)
         else:
             result = await self.router.route(message, session, payload.action_id)
+
+        # Última capa: el agente usa su herramienta RAG únicamente cuando el
+        # enrutador no encontró una respuesta fiable. Así no reemplaza flujos
+        # institucionales ni ejecuta acciones no autorizadas.
+        if (
+            result.requiere_aclaracion
+            and message
+            and not payload.action_id
+            and self.agent is not None
+        ):
+            agent_answer = await self.agent.answer(message)
+            if agent_answer:
+                text, sources = agent_answer
+                result = RouteResult(
+                    node=Nodo(
+                        id="agent_rag", sistema="global", titulo="Respuesta basada en documentos",
+                        respuesta_texto=text, botones=[],
+                    ),
+                    ruta="agent_rag", intencion="duda_operativa", confianza=None,
+                    escala_a_agente=False, motivo="agente_buscar_documentos",
+                    entidades=[{"tipo": "fuente", "valor": source} for source in sources],
+                )
 
         # Activar IA generativa solo en errores con un manual PPTX asociado.
         if (

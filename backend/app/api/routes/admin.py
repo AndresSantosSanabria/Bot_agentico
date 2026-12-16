@@ -11,7 +11,7 @@ from __future__ import annotations
 from typing import Annotated
 
 import asyncpg
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, UploadFile, File
 
 from app.api.v1.dependencies import (
     get_ai_provider,
@@ -19,6 +19,7 @@ from app.api.v1.dependencies import (
     get_environment_api_key,
     get_event_bus,
     get_intent_repo,
+    get_knowledge_service,
     get_intent_router,
     get_node_repo,
     get_pool,
@@ -41,10 +42,13 @@ from app.domain.schemas import (
     NodoUpdate,
     SistemasOut,
     SyncResult,
+    DocumentOut,
+    DocumentSyncOut,
 )
 from app.infrastructure import ai_configuration
 from app.application.ai_provider import AIProvider
 from app.application.intent_router import IntentRouter
+from app.application.knowledge_service import KnowledgeService
 
 router = APIRouter(
     prefix="/admin",
@@ -59,6 +63,7 @@ IntentsDep = Annotated[IntentRepo, Depends(get_intent_repo)]
 PoolDep = Annotated[asyncpg.Pool, Depends(get_pool)]
 AIDep = Annotated[AIProvider, Depends(get_ai_provider)]
 RouterDep = Annotated[IntentRouter, Depends(get_intent_router)]
+KnowledgeDep = Annotated[KnowledgeService, Depends(get_knowledge_service)]
 CurrentUser = Annotated[Usuario, Depends(get_current_user)]
 WriteUser = Annotated[Usuario, Depends(require_roles(*WRITE_ROLES))]
 AdminUser = Annotated[Usuario, Depends(require_roles("admin"))]
@@ -292,6 +297,37 @@ async def sync_embeddings(
 ) -> SyncResult:
     """Vectoriza en lote las frases ancla pendientes (embedding NULL)."""
     return SyncResult(**await router_service.sync_pending_embeddings())
+
+
+# ======================================================================
+# Base documental RAG / herramienta del agente
+# ======================================================================
+@router.get("/documentos", response_model=list[DocumentOut])
+async def list_documentos(knowledge: KnowledgeDep, user: AdminUser) -> list[DocumentOut]:
+    return [DocumentOut(**row) for row in await knowledge.documents.list_documents()]
+
+
+@router.post("/documentos", response_model=DocumentSyncOut, status_code=201)
+async def upload_documento(
+    knowledge: KnowledgeDep, user: AdminUser, file: UploadFile = File(...)
+) -> DocumentSyncOut:
+    try:
+        chunks = await knowledge.ingest_file(file.filename or "", await file.read())
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    sync = await knowledge.sync_embeddings()
+    return DocumentSyncOut(documentos=1, detalle=f"{chunks} fragmentos: {sync['detalle']}", **{k: sync[k] for k in ('sincronizadas', 'pendientes')})
+
+
+@router.post("/documentos/sync-embeddings", response_model=DocumentSyncOut)
+async def sync_documentos(knowledge: KnowledgeDep, user: AdminUser) -> DocumentSyncOut:
+    result = await knowledge.sync_embeddings()
+    return DocumentSyncOut(documentos=len(await knowledge.documents.list_documents()), **result)
+
+
+@router.post("/documentos/indexar-carpeta", response_model=DocumentSyncOut)
+async def indexar_carpeta_documentos(knowledge: KnowledgeDep, user: AdminUser) -> DocumentSyncOut:
+    return DocumentSyncOut(**await knowledge.sync_directory())
 
 
 # ======================================================================

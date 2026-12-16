@@ -129,6 +129,16 @@ class SyncResult(StrictModel):
     detalle: str = ""
 
 
+class DocumentOut(StrictModel):
+    filename: str
+    chunks: int
+    vectorizados: int
+
+
+class DocumentSyncOut(SyncResult):
+    documentos: int = 0
+
+
 # ======================================================================
 # Chat / orquestador
 # ======================================================================
@@ -158,7 +168,7 @@ class ReplyOut(StrictModel):
 
 
 class AuditOut(StrictModel):
-    ruta: Literal["nivel_0", "vector", "llm_json", "clarificacion"]
+    ruta: Literal["nivel_0", "vector", "llm_json", "clarificacion", "agent_rag"]
     sistema: Optional[str] = None
     intencion: Optional[str] = None
     confianza: Optional[float] = None
